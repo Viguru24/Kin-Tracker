@@ -223,6 +223,7 @@ object BackgroundSyncProcessor {
             val response = cloudService.getGroupData(token)
             var payload: CloudGroupPayload? = null
             var fetchSuccess = false
+            var liveServerFetchSuccess = false
 
             if (response.isSuccessful) {
                 val jsonString = response.body()?.string() ?: ""
@@ -232,6 +233,7 @@ object BackgroundSyncProcessor {
                     } catch (e: Exception) {}
                 }
                 fetchSuccess = true
+                liveServerFetchSuccess = (payload != null)
             } else if (response.code() == 404) {
                 payload = null
                 fetchSuccess = true
@@ -677,6 +679,20 @@ object BackgroundSyncProcessor {
                     )
                 }
                 evaluatedMembers.add(mappedMember)
+            }
+
+            val isSimMode = prefs.getBoolean("isSimulationModeEnabled", false)
+            val serverRemovedLocal = SyncResolutionHelper.findServerRemovedLocalMembers(
+                existingLocal = existingLocal,
+                cloudMembers = payload?.members ?: emptyMap(),
+                myCloudId = myCloudId,
+                myDeviceUuid = dUuid,
+                liveServerFetchSuccess = liveServerFetchSuccess,
+                isSimulationMode = isSimMode
+            )
+            for (stale in serverRemovedLocal) {
+                repository.deleteMember(stale)
+                repository.clearBreadcrumbsForMember(stale.id)
             }
 
             // Process any server-computed alerts and completed trips

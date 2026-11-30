@@ -57,7 +57,7 @@ fun AddDeviceDialog(
     var showCreateCircleView by remember { mutableStateOf(false) }
     var newCircleNameInput by remember { mutableStateOf("") }
 
-    val pinCode = activeGroupPinCode.ifBlank { AppConfig.DEFAULT_CIRCLE_INVITE_CODE }
+    val pinCode = activeGroupPinCode.ifBlank { "Not set" }
     val inviteMessage = "Hey! Join our family circle on Kin-Tracker so we can stay connected on the live map.\n\n" +
             "1. Download and open Kin-Tracker\n" +
             "2. Tap 'Join a Circle'\n" +
@@ -240,7 +240,7 @@ fun AddDeviceDialog(
                                     letterSpacing = 1.sp
                                 )
                                 Text(
-                                    text = "Enter the 4-digit PIN (e.g. 4666) or 6-character invite code to connect instantly.",
+                                    text = "Enter the 4-digit PIN (e.g. 1234) or 6-character invite code to connect instantly.",
                                     color = Color(0xFFCFD8DC),
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp
@@ -259,7 +259,7 @@ fun AddDeviceDialog(
                                 }
                             },
                             label = { Text("Circle PIN or Invite Code", color = Color(0xFFB0BEC5), fontSize = 14.sp) },
-                            placeholder = { Text("e.g. 4666 or KT-4666", color = Color(0xFF78909C), fontSize = 14.sp) },
+                            placeholder = { Text("e.g. 1234 or ABC-123", color = Color(0xFF78909C), fontSize = 14.sp) },
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White),

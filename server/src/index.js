@@ -203,6 +203,7 @@ app.put('/sync/:token', (req, res) => {
         }
 
         incomingMembers.forEach(m => {
+            if (db.isMemberRemoved(circle.id, m.id)) return; // removed by admin: ignore stale client snapshots
             const existing = db.getMember(m.id);
             const isAlarmOrControlUpdate = m.statusText === '🚨 ALARM' || (existing && existing.statusText === '🚨 ALARM') || (existing && m.isLocationPaused !== existing.isLocationPaused);
             if (!isAlarmOrControlUpdate && existing && existing.lastActive && m.lastActive && Number(m.lastActive) < Number(existing.lastActive)) {

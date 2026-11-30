@@ -58,8 +58,8 @@ object AppConfig {
     val HEARTBEAT_URL: String get() = "${getServerUrl()}sync/heartbeat"
     val FEEDBACK_URL: String get() = "${getServerUrl()}sync/feedback"
     val AUDIO_RELAY_WS_URL: String get() = "${getWebSocketBaseUrl()}/audio"
-    const val DEFAULT_CIRCLE_INVITE_CODE = "KT-4666"
-    const val DEFAULT_GROUP_SYNC_TOKEN = "81e5632c_pin_group"
+    const val DEFAULT_CIRCLE_INVITE_CODE = ""
+    const val DEFAULT_GROUP_SYNC_TOKEN = ""
 
     // Test isolation flag: auto-detects unit test environments (JUnit / Robolectric)
     // to guarantee tests NEVER contact external production VPS endpoints or mutate real family circles.

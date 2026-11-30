@@ -174,6 +174,7 @@ class CloudSyncManager(
 
             var payload: CloudGroupPayload? = null
             var fetchSuccess = false
+            var liveServerFetchSuccess = false
 
             try {
                 val response = cloudService.getGroupData(token)
@@ -185,6 +186,7 @@ class CloudSyncManager(
                         } catch (e: Exception) {}
                     }
                     fetchSuccess = true
+                    liveServerFetchSuccess = (payload != null)
                 } else if (response.code() == 404) {
                     payload = null
                     fetchSuccess = true
@@ -913,6 +915,14 @@ class CloudSyncManager(
 
             val validCloudIds = newPayload.members.keys.toSet()
             val validCloudUuids = validCloudIds.mapNotNull { if (it.contains("_")) it.substringAfterLast("_").takeIf { u -> u.length >= 4 } else null }.toSet()
+            val serverRemovedIds = SyncResolutionHelper.findServerRemovedLocalMembers(
+                existingLocal = existingLocal,
+                cloudMembers = newPayload.members,
+                myCloudId = myCloudId,
+                myDeviceUuid = myDeviceUUID.value,
+                liveServerFetchSuccess = liveServerFetchSuccess,
+                isSimulationMode = isSimulationModeEnabled.value
+            ).map { it.id }.toSet()
 
             for (localM in existingLocal) {
                 if (localM.id == "me") continue
@@ -927,7 +937,7 @@ class CloudSyncManager(
                 val hasReplacementInCloud = (localUuid.length >= 4 && validCloudUuids.contains(localUuid)) ||
                     newPayload.members.values.any { com.example.data.IdentityUtils.getCanonicalPersonKey(it.name, it.id) == localCanonKey }
 
-                if (isExplicitlyDeleted || (isNotInCloud && hasReplacementInCloud) || (isNotInCloud && (localM.id.contains("abc123") || localM.id.startsWith("mock_")))) {
+                if (isExplicitlyDeleted || serverRemovedIds.contains(localM.id) || (isNotInCloud && hasReplacementInCloud) || (isNotInCloud && (localM.id.contains("abc123") || localM.id.startsWith("mock_")))) {
                     repository.deleteMember(localM)
                     repository.clearBreadcrumbsForMember(localM.id)
                 }

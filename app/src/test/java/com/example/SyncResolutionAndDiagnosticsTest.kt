@@ -3,6 +3,7 @@ package com.example
 import com.example.core.AppLogger
 import com.example.data.CloudMember
 import com.example.data.CloudShoppingItem
+import com.example.data.FamilyMember
 import com.example.data.ShoppingItem
 import com.example.data.sync.SyncResolutionHelper
 import org.junit.After
@@ -178,5 +179,65 @@ class SyncResolutionAndDiagnosticsTest {
         assertEquals(AppLogger.MAX_DIAGNOSTIC_ENTRIES, capped.size)
         assertEquals("Error #20", capped.first().message)
         assertEquals("Error #119", capped.last().message)
+    }
+
+    @Test
+    fun testFindServerRemovedLocalMembersPrunesPurgedDevicesSafely() {
+        val localMembers = listOf(
+            FamilyMember("me", "Dad", "#10B981", -0.119, 51.329, 95, false, 0.0, "At Home"),
+            FamilyMember("device_annette_d97b0a", "Annette", "#EC4899", -0.119, 51.329, 80, false, 0.0, "At Home"),
+            FamilyMember("device_eloise_a9e3d7", "Eloise", "#3B82F6", -0.119, 51.329, 75, false, 0.0, "At Home"),
+            FamilyMember("device_awg_d89b73", "awg", "#FF9800", -0.119, 51.329, 62, false, 0.0, "Away"),
+            FamilyMember("device_booboo_999999", "booboo", "#EF4444", -0.119, 51.329, 50, false, 0.0, "Away")
+        )
+        val cloudMembers = mapOf(
+            "device_dad_336a12" to CloudMember(id = "device_dad_336a12", name = "Dad"),
+            "device_annette_d97b0a" to CloudMember(id = "device_annette_d97b0a", name = "Annette"),
+            "device_eloise_a9e3d7" to CloudMember(id = "device_eloise_a9e3d7", name = "Eloise")
+        )
+
+        val removed = SyncResolutionHelper.findServerRemovedLocalMembers(
+            existingLocal = localMembers,
+            cloudMembers = cloudMembers,
+            myCloudId = "device_dad_336a12",
+            myDeviceUuid = "336a12",
+            liveServerFetchSuccess = true,
+            isSimulationMode = false
+        )
+        assertEquals(setOf("device_awg_d89b73", "device_booboo_999999"), removed.map { it.id }.toSet())
+
+        assertTrue(
+            "Offline fallback must never prune local members",
+            SyncResolutionHelper.findServerRemovedLocalMembers(
+                existingLocal = localMembers,
+                cloudMembers = cloudMembers,
+                myCloudId = "device_dad_336a12",
+                myDeviceUuid = "336a12",
+                liveServerFetchSuccess = false,
+                isSimulationMode = false
+            ).isEmpty()
+        )
+        assertTrue(
+            "Empty cloud map must never prune local members",
+            SyncResolutionHelper.findServerRemovedLocalMembers(
+                existingLocal = localMembers,
+                cloudMembers = emptyMap(),
+                myCloudId = "device_dad_336a12",
+                myDeviceUuid = "336a12",
+                liveServerFetchSuccess = true,
+                isSimulationMode = false
+            ).isEmpty()
+        )
+        assertTrue(
+            "Simulation mode must never prune local members",
+            SyncResolutionHelper.findServerRemovedLocalMembers(
+                existingLocal = localMembers,
+                cloudMembers = cloudMembers,
+                myCloudId = "device_dad_336a12",
+                myDeviceUuid = "336a12",
+                liveServerFetchSuccess = true,
+                isSimulationMode = true
+            ).isEmpty()
+        )
     }
 }

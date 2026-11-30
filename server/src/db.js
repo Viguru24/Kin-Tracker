@@ -292,7 +292,26 @@ const dbOperations = {
         return member;
     },
 
+    isMemberRemoved(circleId, memberId) {
+        const c = db.circles[circleId];
+        return !!(c && Array.isArray(c.removedMemberIds) && c.removedMemberIds.includes(memberId));
+    },
+
+    clearMemberRemoved(circleId, memberId) {
+        const c = db.circles[circleId];
+        if (c && Array.isArray(c.removedMemberIds) && c.removedMemberIds.includes(memberId)) {
+            c.removedMemberIds = c.removedMemberIds.filter(id => id !== memberId);
+            saveDb();
+        }
+    },
+
     removeMemberFromCircle(circleId, memberId) {
+        // Tombstone so stale client snapshots can never silently re-add this device
+        if (db.circles[circleId]) {
+            const c = db.circles[circleId];
+            if (!Array.isArray(c.removedMemberIds)) c.removedMemberIds = [];
+            if (!c.removedMemberIds.includes(memberId)) c.removedMemberIds.push(memberId);
+        }
         if (db.circles[circleId] && db.circles[circleId].memberIds) {
             db.circles[circleId].memberIds = db.circles[circleId].memberIds.filter(id => id !== memberId);
         }

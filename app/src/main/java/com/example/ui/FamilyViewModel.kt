@@ -533,21 +533,6 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
 
-            // Pre-populate PIN 4666 circle registry so it shows up in local UI circle selection list
-            if (storedPin == "4666" && repository.getGroupPinMappingByPin("4666") == null) {
-                repository.insertGroupPinMapping(
-                    GroupPinMapping(
-                        pinCode = "4666",
-                        groupToken = "81e5632c_pin_group",
-                        groupName = "Family Circle",
-                        creatorId = "336a12",
-                        createdTimestamp = System.currentTimeMillis(),
-                        isOwner = false,
-                        isActive = (storedPin == "4666")
-                    )
-                )
-            }
-
             // Resiliently query active circle from SQLite Room database on startup
             repository.getActiveGroupPinMappingOnce()?.let { activeGroup ->
                 groupSyncToken.value = activeGroup.groupToken
@@ -914,8 +899,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
           myDevicePhotoPath.value = prefs.getString("myDevicePhotoPath", "") ?: ""
           
           val hasSavedPrefs = prefs.contains("groupSyncToken") || prefs.contains("activeGroupPinCode")
-          activeGroupPinCode.value = if (hasSavedPrefs) (prefs.getString("activeGroupPinCode", "4666") ?: "4666") else ""
-          activeGroupCreatorId.value = prefs.getString("activeGroupCreatorId", "336a12") ?: "336a12"
+          activeGroupPinCode.value = if (hasSavedPrefs) (prefs.getString("activeGroupPinCode", "") ?: "") else ""
+          activeGroupCreatorId.value = prefs.getString("activeGroupCreatorId", "") ?: ""
           
           var dUuid = prefs.getString("myDeviceUUID", "") ?: ""
           if (dUuid.isBlank()) {
@@ -932,7 +917,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
           }
           myDeviceUUID.value = dUuid
 
-          val savedToken = if (hasSavedPrefs) (prefs.getString("groupSyncToken", "81e5632c_pin_group") ?: "81e5632c_pin_group") else ""
+          val savedToken = if (hasSavedPrefs) (prefs.getString("groupSyncToken", "") ?: "") else ""
           serverUrl.value = AppConfig.getServerUrl(getApplication())
           groupSyncToken.value = cloudSyncManager.convertToValidToken(savedToken)
 

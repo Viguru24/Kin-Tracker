@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,6 +101,7 @@ fun MainScreen(
     val coroutineScope = rememberCoroutineScope()
     var isSettingsOpen by remember { mutableStateOf(false) }
     var isFamilyPopupOpen by remember { mutableStateOf(false) }
+    var focusMemberNonce by remember { mutableStateOf(0) }
     var isShoppingListPopupOpen by remember { mutableStateOf(false) }
     var isFeedbackOpen by remember { mutableStateOf(false) }
     var showAddDeviceDialog by remember { mutableStateOf(false) }
@@ -252,6 +255,7 @@ fun MainScreen(
             members = members,
             selectedMemberId = selectedMemberId,
             onSelectMember = { viewModel.selectedMemberId.value = it },
+            focusMemberNonce = focusMemberNonce,
             homeLat = homeLat,
             homeLng = homeLng,
             locationTrails = locationTrails,
@@ -459,27 +463,21 @@ fun MainScreen(
                                 }
                             }
 
-                            val meMember = members.firstOrNull { it.id == "me" }
-                            if (meMember != null) {
-                                SubFamilyBubble(
-                                    member = meMember,
-                                    labelText = getMemberLabel(meMember, isMe = true),
-                                    isSelected = selectedMemberId == meMember.id
-                                ) {
-                                    isFamilyPopupOpen = false
-                                    openGoogleMaps(meMember)
-                                }
-                            }
-
-                            val otherMembers = members.filter { it.id != "me" }
-                            otherMembers.forEach { member ->
+                            val orderedPopupMembers = listOfNotNull(members.firstOrNull { it.id == "me" }) +
+                                members.filter { it.id != "me" }
+                            orderedPopupMembers.forEach { member ->
                                 SubFamilyBubble(
                                     member = member,
-                                    labelText = getMemberLabel(member, isMe = false),
-                                    isSelected = selectedMemberId == member.id
+                                    labelText = getMemberLabel(member, isMe = member.id == "me"),
+                                    isSelected = selectedMemberId == member.id,
+                                    onOpenGoogleMaps = {
+                                        isFamilyPopupOpen = false
+                                        openGoogleMaps(member)
+                                    }
                                 ) {
                                     isFamilyPopupOpen = false
-                                    openGoogleMaps(member)
+                                    viewModel.selectedMemberId.value = member.id
+                                    focusMemberNonce++
                                 }
                             }
 
@@ -863,6 +861,7 @@ fun SubFamilyBubble(
     member: com.example.data.FamilyMember,
     labelText: String,
     isSelected: Boolean = false,
+    onOpenGoogleMaps: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val color = try {
@@ -876,10 +875,12 @@ fun SubFamilyBubble(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .widthIn(max = 280.dp)
+            .clip(CircleShape)
             .clickable(onClick = onClick)
             .background(if (isSelected) PrimaryCosmic else CosmicSlateCard, CircleShape)
             .border(1.5.dp, if (isSelected) RadarCyan else SlateBorder, CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag("sub_family_bubble_${member.id}")
     ) {
         Box(
             modifier = Modifier
@@ -923,9 +924,21 @@ fun SubFamilyBubble(
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
-        Text(
-            text = "🗺️",
-            fontSize = 12.sp
-        )
+        Surface(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable { onOpenGoogleMaps?.invoke() ?: onClick() }
+                .semantics { contentDescription = "Open ${member.name} in Google Maps" }
+                .testTag("sub_family_google_maps_${member.id}"),
+            color = Color.White.copy(alpha = 0.08f),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, SlateBorder.copy(alpha = 0.6f))
+        ) {
+            Text(
+                text = "🗺️",
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+            )
+        }
     }
 }

@@ -35,7 +35,7 @@ class AppUpdateManager(private val context: Context) {
     }
 
     private val baseUrl get() = "${AppConfig.getServerUrl(context).trimEnd('/')}/updates"
-    private val groupToken = "81e5632c_pin_group"
+    private val groupToken = "kin-tracker-public"
 
     /**
      * Checks if a newer APK is available on the sovereign VPS.

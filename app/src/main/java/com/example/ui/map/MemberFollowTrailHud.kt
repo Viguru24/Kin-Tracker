@@ -14,6 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +36,8 @@ fun MemberFollowTrailHud(
     onDismissMemberSelection: () -> Unit,
     isRouteTrailEnabled: Boolean,
     onToggleRouteTrail: () -> Unit,
+    onOpenGoogleMaps: () -> Unit = {},
+    onOpenMemberActions: () -> Unit = {},
     routeTimeFilter: String,
     onSelectRouteTimeFilter: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -137,6 +142,50 @@ fun MemberFollowTrailHud(
                                 softWrap = false
                             )
                         }
+                    }
+
+                    // Google Maps Accuracy / Directions Pill
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { onOpenGoogleMaps() }
+                            .semantics { contentDescription = "Open in Google Maps" }
+                            .testTag("member_google_maps_button"),
+                        color = Color(0xF01E1E28),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, SlateBorder),
+                        shadowElevation = 6.dp
+                    ) {
+                        Text(
+                            text = "🗺️",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    // Member Quick Actions Pill (opens MapContextMenu)
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { onOpenMemberActions() }
+                            .semantics { contentDescription = "Member actions" }
+                            .testTag("member_actions_button"),
+                        color = Color(0xF01E1E28),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, SlateBorder),
+                        shadowElevation = 6.dp
+                    ) {
+                        Text(
+                            text = "⋯",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
 

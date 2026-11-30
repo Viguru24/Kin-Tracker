@@ -141,6 +141,7 @@ router.post('/join', (req, res) => {
                 lastActive: Date.now(),
                 isLocationPaused: false
             };
+            db.clearMemberRemoved(circle.id, memberId); // explicit re-join with invite code lifts a removal
             db.saveMember(member);
         }
 

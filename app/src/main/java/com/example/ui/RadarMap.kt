@@ -80,13 +80,48 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import java.io.FileOutputStream
 
+const val MARKER_HOLD_MENU_DELAY_MS = 2200L
 
+private fun findHitMarkerFeature(
+    map: MapLibreMap,
+    screenPoint: android.graphics.PointF,
+    hitSlopPx: Float
+): org.maplibre.geojson.Feature? {
+    val hitBox = android.graphics.RectF(
+        screenPoint.x - hitSlopPx,
+        screenPoint.y - hitSlopPx,
+        screenPoint.x + hitSlopPx,
+        screenPoint.y + hitSlopPx
+    )
+    val hitFeatures = map.queryRenderedFeatures(
+        hitBox,
+        MapLibreOverlayManager.LAYER_MARKERS_STEM,
+        MapLibreOverlayManager.LAYER_MARKERS_CENTER
+    )
+    return hitFeatures
+        .filter {
+            val k = it.getStringProperty("kind")
+            k == "member" || k == "zone"
+        }
+        .minByOrNull { feature ->
+            val pt = feature.geometry() as? org.maplibre.geojson.Point
+            if (pt != null) {
+                val fp = map.projection.toScreenLocation(LatLng(pt.latitude(), pt.longitude()))
+                val dx = fp.x - screenPoint.x
+                val dy = fp.y - screenPoint.y
+                dx * dx + dy * dy
+            } else {
+                Float.MAX_VALUE
+            }
+        }
+}
 
 @Composable
 fun RadarMap(
     members: List<FamilyMember>,
     selectedMemberId: String?,
     onSelectMember: (String?) -> Unit,
+    focusMemberNonce: Int = 0,
     homeLat: Double,
     homeLng: Double,
     locationTrails: Map<String, List<Pair<Double, Double>>> = emptyMap(),
@@ -468,9 +503,10 @@ fun RadarMap(
     }
 
     // Centering & Camera Animation on Member Selection change or Deselection (fit all)
-    LaunchedEffect(selectedMemberId) {
+    LaunchedEffect(selectedMemberId, focusMemberNonce) {
         if (selectedMemberId != null) {
             isFollowingSelectedMember = true
+            if (selectedMemberId != "me") isCameraFollowingMe = false
             isRouteTrailEnabled = false
             val m = members.firstOrNull { 
                 it.id == selectedMemberId || 
@@ -481,8 +517,7 @@ fun RadarMap(
             if (m != null && m.x != 0.0 && m.y != 0.0) {
                 mapLibreRef?.let { map ->
                     val targetGeo = visualCoordinates[m.id] ?: LatLng(m.y, m.x)
-                    val targetZoom = maxOf(map.cameraPosition.zoom, 16.0).takeIf { map.cameraPosition.zoom < 12.0 }
-                        ?: map.cameraPosition.zoom
+                    val targetZoom = maxOf(map.cameraPosition.zoom, 16.0)
                     map.animateCamera(CameraUpdateFactory.newLatLngZoom(targetGeo, targetZoom), 400)
                 }
             }
@@ -576,15 +611,28 @@ fun RadarMap(
     }
 
     // Keep camera panning to stay centered on the selected member when follow mode is active!
-    LaunchedEffect(selectedMember?.y, selectedMember?.x, selectedMemberId, isFollowingSelectedMember) {
+    var lastCameraFollowCoordsKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedMember?.y, selectedMember?.x, selectedMemberId, focusMemberNonce, isFollowingSelectedMember) {
         if (isFollowingSelectedMember && selectedMember != null && selectedMember.x != 0.0 && selectedMember.y != 0.0 && !isRouteTrailEnabled) {
+            val selectionKey = "${selectedMemberId}_${focusMemberNonce}"
+            if (lastCameraFollowCoordsKey != selectionKey) {
+                lastCameraFollowCoordsKey = selectionKey
+                return@LaunchedEffect
+            }
             if (!isUserInteractingWithMap) {
                 mapLibreRef?.let { map ->
                     val targetGeo = visualCoordinates[selectedMember.id] ?: LatLng(selectedMember.y, selectedMember.x)
                     map.moveCamera(CameraUpdateFactory.newLatLng(targetGeo))
                 }
             }
+        } else {
+            lastCameraFollowCoordsKey = null
         }
+    }
+
+    val markerHoldHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    val cancelPendingMarkerHold = remember(markerHoldHandler) {
+        { markerHoldHandler.removeCallbacksAndMessages(null) }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -594,14 +642,24 @@ fun RadarMap(
             when (event) {
                 Lifecycle.Event.ON_START -> mv?.onStart()
                 Lifecycle.Event.ON_RESUME -> mv?.onResume()
-                Lifecycle.Event.ON_PAUSE -> mv?.onPause()
-                Lifecycle.Event.ON_STOP -> mv?.onStop()
-                Lifecycle.Event.ON_DESTROY -> mv?.onDestroy()
+                Lifecycle.Event.ON_PAUSE -> {
+                    cancelPendingMarkerHold()
+                    mv?.onPause()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    cancelPendingMarkerHold()
+                    mv?.onStop()
+                }
+                Lifecycle.Event.ON_DESTROY -> {
+                    cancelPendingMarkerHold()
+                    mv?.onDestroy()
+                }
                 else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            cancelPendingMarkerHold()
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
@@ -620,6 +678,75 @@ fun RadarMap(
                     onStart()
                     onResume()
                     mapViewRef = this
+
+                    fun focusMemberOnMap(map: MapLibreMap, member: FamilyMember) {
+                        currentOnSelectMember(member.id)
+                        isFollowingSelectedMember = true
+                        val targetGeo = visualCoordinates[member.id] ?: LatLng(member.y, member.x)
+                        val targetZoom = maxOf(map.cameraPosition.zoom, 16.0)
+                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(targetGeo, targetZoom), 400)
+                    }
+
+                    var downX = 0f
+                    var downY = 0f
+                    var suppressNextMapClick = false
+                    val holdSlopPx = 18f * density
+
+                    setOnTouchListener { v, event ->
+                        when (event.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                cancelPendingMarkerHold()
+                                suppressNextMapClick = false
+                                if (event.pointerCount == 1) {
+                                    downX = event.x
+                                    downY = event.y
+                                    val holdX = downX
+                                    val holdY = downY
+                                    markerHoldHandler.postDelayed({
+                                        val map = mapLibreRef ?: return@postDelayed
+                                        if (!v.isAttachedToWindow) return@postDelayed
+                                        val hitFeature = findHitMarkerFeature(
+                                            map = map,
+                                            screenPoint = android.graphics.PointF(holdX, holdY),
+                                            hitSlopPx = 24f * density
+                                        ) ?: return@postDelayed
+                                        val kind = hitFeature.getStringProperty("kind")
+                                        val hitId = hitFeature.getStringProperty("id")
+                                        if (kind == "member" && hitId != null) {
+                                            val tappedMember = currentMembers.firstOrNull { it.id == hitId }
+                                            if (tappedMember != null) {
+                                                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                                                suppressNextMapClick = true
+                                                focusMemberOnMap(map, tappedMember)
+                                                memberForContextMenu = tappedMember
+                                            }
+                                        } else if (kind == "zone" && hitId != null) {
+                                            val tappedZone = com.example.data.GeoUtils.withDefaultSafeZones(currentSafeZones)
+                                                .firstOrNull { it.id == hitId }
+                                            if (tappedZone != null) {
+                                                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                                                suppressNextMapClick = true
+                                                zoneToDelete = tappedZone
+                                            }
+                                        }
+                                    }, MARKER_HOLD_MENU_DELAY_MS)
+                                }
+                            }
+                            android.view.MotionEvent.ACTION_MOVE -> {
+                                if (event.pointerCount > 1 ||
+                                    kotlin.math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()) > holdSlopPx
+                                ) {
+                                    cancelPendingMarkerHold()
+                                }
+                            }
+                            android.view.MotionEvent.ACTION_POINTER_DOWN,
+                            android.view.MotionEvent.ACTION_UP,
+                            android.view.MotionEvent.ACTION_CANCEL -> {
+                                cancelPendingMarkerHold()
+                            }
+                        }
+                        false
+                    }
 
                     getMapAsync { map ->
                         mapLibreRef = map
@@ -660,54 +787,33 @@ fun RadarMap(
                         }
 
                         map.addOnMapClickListener { latLng ->
+                            if (suppressNextMapClick) {
+                                suppressNextMapClick = false
+                                return@addOnMapClickListener true
+                            }
                             val screenPoint = map.projection.toScreenLocation(latLng)
-                            val hitSlop = 20f * density
-                            val hitBox = android.graphics.RectF(
-                                screenPoint.x - hitSlop,
-                                screenPoint.y - hitSlop,
-                                screenPoint.x + hitSlop,
-                                screenPoint.y + hitSlop
-                            )
-                            val hitFeatures = map.queryRenderedFeatures(
-                                hitBox,
-                                MapLibreOverlayManager.LAYER_MARKERS_STEM,
-                                MapLibreOverlayManager.LAYER_MARKERS_CENTER
-                            )
-                            val firstHit = hitFeatures
-                                .filter {
-                                    val k = it.getStringProperty("kind")
-                                    k == "member" || k == "zone"
-                                }
-                                .minByOrNull { feature ->
-                                    val pt = feature.geometry() as? org.maplibre.geojson.Point
-                                    if (pt != null) {
-                                        val fp = map.projection.toScreenLocation(LatLng(pt.latitude(), pt.longitude()))
-                                        val dx = fp.x - screenPoint.x
-                                        val dy = fp.y - screenPoint.y
-                                        dx * dx + dy * dy
-                                    } else {
-                                        Float.MAX_VALUE
-                                    }
-                                }
+                            val firstHit = findHitMarkerFeature(map, screenPoint, 20f * density)
                             if (firstHit != null) {
                                 val kind = firstHit.getStringProperty("kind")
                                 val hitId = firstHit.getStringProperty("id")
                                 if (kind == "member" && hitId != null) {
                                     val tappedMember = currentMembers.firstOrNull { it.id == hitId }
                                     if (tappedMember != null) {
-                                        currentOnSelectMember(tappedMember.id)
-                                        isFollowingSelectedMember = true
-                                        val targetGeo = visualCoordinates[tappedMember.id] ?: LatLng(tappedMember.y, tappedMember.x)
-                                        val targetZoom = if (map.cameraPosition.zoom < 12.0) 16.0 else map.cameraPosition.zoom
-                                        map.animateCamera(CameraUpdateFactory.newLatLngZoom(targetGeo, targetZoom), 400)
-                                        memberForContextMenu = tappedMember
+                                        focusMemberOnMap(map, tappedMember)
                                         return@addOnMapClickListener true
                                     }
                                 } else if (kind == "zone" && hitId != null) {
                                     val tappedZone = com.example.data.GeoUtils.withDefaultSafeZones(currentSafeZones)
                                         .firstOrNull { it.id == hitId }
                                     if (tappedZone != null) {
-                                        zoneToDelete = tappedZone
+                                        val targetZoom = maxOf(map.cameraPosition.zoom, 16.0)
+                                        map.animateCamera(
+                                            CameraUpdateFactory.newLatLngZoom(
+                                                LatLng(tappedZone.latitude, tappedZone.longitude),
+                                                targetZoom
+                                            ),
+                                            400
+                                        )
                                         return@addOnMapClickListener true
                                     }
                                 }
@@ -1089,6 +1195,8 @@ fun RadarMap(
                 onDismissMemberSelection = { onSelectMember(null) },
                 isRouteTrailEnabled = isRouteTrailEnabled,
                 onToggleRouteTrail = { isRouteTrailEnabled = !isRouteTrailEnabled },
+                onOpenGoogleMaps = { selectedMember?.let { onOpenGoogleMaps(it) } },
+                onOpenMemberActions = { selectedMember?.let { memberForContextMenu = it } },
                 routeTimeFilter = routeTimeFilter,
                 onSelectRouteTimeFilter = onSelectRouteTimeFilter
             )

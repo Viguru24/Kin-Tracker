@@ -586,7 +586,7 @@ fun OnboardingScreen(
                                     fontFamily = FontFamily.Monospace
                                 )
                                 Text(
-                                    activeGroupPinCode.ifBlank { AppConfig.DEFAULT_CIRCLE_INVITE_CODE },
+                                    activeGroupPinCode.ifBlank { "—" },
                                     color = Color(0xFF10B981),
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.Black,
@@ -597,8 +597,9 @@ fun OnboardingScreen(
                         }
 
                         // Share via WhatsApp
-                        val onboardCode = activeGroupPinCode.ifBlank { AppConfig.DEFAULT_CIRCLE_INVITE_CODE }
+                        val onboardCode = activeGroupPinCode.ifBlank { "" }
                         Button(
+                            enabled = onboardCode.isNotBlank(),
                             onClick = {
                                 try {
                                     val inviteText = "Hey! Join our family circle on Kin-Tracker so we can stay connected on the live map.\n\n1. Download and open Kin-Tracker\n2. Tap 'Join a Circle'\n3. Enter Circle Code: $onboardCode"
@@ -699,7 +700,7 @@ fun OnboardingScreen(
                                 }
                             },
                             label = { Text("Circle PIN or Invite Code", color = SecondarySlate) },
-                            placeholder = { Text("e.g. 4666 or KT-4666", color = SecondarySlate.copy(alpha = 0.5f)) },
+                            placeholder = { Text("e.g. 1234 or ABC-123", color = SecondarySlate.copy(alpha = 0.5f)) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth().testTag("onboarding_join_key_field"),

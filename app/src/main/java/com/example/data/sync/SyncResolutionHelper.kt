@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.example.data.CloudMember
 import com.example.data.CloudSafeZone
 import com.example.data.CloudShoppingItem
+import com.example.data.FamilyMember
 import com.example.data.FamilyRepository
 import com.example.data.SafeZone
 import com.example.data.ShoppingItem
@@ -361,5 +362,29 @@ object SyncResolutionHelper {
         }
 
         return result
+    }
+
+    /**
+     * Identifies local Room members that are no longer present in an authoritative live server
+     * response so server-purged or disallowed devices are automatically removed from the device UI.
+     */
+    fun findServerRemovedLocalMembers(
+        existingLocal: List<FamilyMember>,
+        cloudMembers: Map<String, CloudMember>,
+        myCloudId: String,
+        myDeviceUuid: String,
+        liveServerFetchSuccess: Boolean,
+        isSimulationMode: Boolean = false
+    ): List<FamilyMember> {
+        if (!liveServerFetchSuccess || isSimulationMode || cloudMembers.isEmpty()) {
+            return emptyList()
+        }
+        val validCloudIds = cloudMembers.keys
+        return existingLocal.filter { localM ->
+            localM.id != "me" &&
+                localM.id != myCloudId &&
+                !(myDeviceUuid.length >= 4 && localM.id.endsWith("_$myDeviceUuid")) &&
+                !validCloudIds.contains(localM.id)
+        }
     }
 }

@@ -282,7 +282,7 @@ object GeofenceMonitor {
                     // suppress departure
                     val isSchool = !place.isHome && !place.isWork
                     val isStationaryInDrawer = member.speedMph < AppConfig.MIN_EXIT_SPEED_MPH
-                    if (isSchool && isStationaryInDrawer && distMeters <= (effectiveRadius + 200.0)) {
+                    if ((place.isHome || isSchool) && isStationaryInDrawer && distMeters <= (effectiveRadius + 1500.0)) {
                         statusEditor.putInt("outcount_$key", 0)
                         return@forEach
                     }
@@ -295,7 +295,7 @@ object GeofenceMonitor {
                         val isConfirmedDeparture = if (isStationaryInDrawer) {
                             // When stationary (phone in office drawer), require sustained distance far outside campus (> effectiveRadius + 250m)
                             // AND require at least 6 consecutive confirmation checks (30+ seconds)
-                            newOutCount >= (AppConfig.DEPARTURE_CONFIRMATION_CHECKS * 2) && distMeters > (effectiveRadius + 250.0)
+                            newOutCount >= (AppConfig.DEPARTURE_CONFIRMATION_CHECKS * 2) && distMeters > (effectiveRadius + 1500.0)
                         } else {
                             newOutCount >= AppConfig.DEPARTURE_CONFIRMATION_CHECKS &&
                                 (member.speedMph >= AppConfig.MIN_EXIT_SPEED_MPH || distMeters > (effectiveRadius + 120.0))
