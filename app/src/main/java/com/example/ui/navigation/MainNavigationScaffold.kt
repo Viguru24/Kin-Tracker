@@ -1,50 +1,34 @@
 package com.example.ui.navigation
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.*
+import com.example.data.AlarmHelper
+import com.example.data.FamilyMember
+import com.example.data.SafeZone
+import com.example.data.VoiceAnnouncementManager
 import com.example.ui.*
-import com.example.ui.theme.*
+import com.example.ui.map.AddSafeZoneDialog
+import com.example.ui.theme.CosmicBlack
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.io.File
-import java.util.Locale
 
 @Composable
 fun MainScreen(
     viewModel: FamilyViewModel,
     textToSpeech: TextToSpeech?,
-    shouldOpenNotificationHistoryFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false),
+    shouldOpenNotificationHistoryFlow: StateFlow<Boolean> = MutableStateFlow(false),
     modifier: Modifier = Modifier
 ) {
     val members by viewModel.familyMembers.collectAsStateWithLifecycle()
@@ -53,7 +37,6 @@ fun MainScreen(
     val routeTimeFilter by viewModel.routeTimeFilter.collectAsStateWithLifecycle()
     val logs by viewModel.activityLogs.collectAsStateWithLifecycle()
     val shoppingItems by viewModel.shoppingItems.collectAsStateWithLifecycle()
-    val isPaused by viewModel.isSimulationPaused.collectAsStateWithLifecycle()
 
     val selectedMemberId by viewModel.selectedMemberId.collectAsStateWithLifecycle()
     val homeLat by viewModel.homeLatFlow.collectAsStateWithLifecycle()
@@ -72,7 +55,7 @@ fun MainScreen(
     val notificationVolume by viewModel.notificationVolume.collectAsStateWithLifecycle()
     val proximityAlertDistanceMeters by viewModel.proximityAlertDistanceMeters.collectAsStateWithLifecycle()
     val activeRingingMembers by viewModel.activeRingingMembers.collectAsStateWithLifecycle()
-    val isThisDeviceRinging by com.example.data.AlarmHelper.isRingingFlow.collectAsStateWithLifecycle()
+    val isThisDeviceRinging by AlarmHelper.isRingingFlow.collectAsStateWithLifecycle()
 
     val isCloudSyncEnabled by viewModel.isCloudSyncEnabled.collectAsStateWithLifecycle()
     val isLocationPaused by viewModel.isLocationPaused.collectAsStateWithLifecycle()
@@ -86,18 +69,13 @@ fun MainScreen(
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val updateDownloadProgress by viewModel.updateDownloadProgress.collectAsStateWithLifecycle()
 
-    val isUserSignedIn by viewModel.isUserSignedIn.collectAsStateWithLifecycle()
     val groupPinMappings by viewModel.groupPinMappings.collectAsStateWithLifecycle()
     val activeGroupPinCode by viewModel.activeGroupPinCode.collectAsStateWithLifecycle()
     val activeGroupCreatorId by viewModel.activeGroupCreatorId.collectAsStateWithLifecycle()
     val myDeviceUUID by viewModel.myDeviceUUID.collectAsStateWithLifecycle()
-    val userDisplayName by viewModel.userDisplayName.collectAsStateWithLifecycle()
-    val userEmail by viewModel.userEmail.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
 
-
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scrollState = rememberScrollState()
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var isSettingsOpen by remember { mutableStateOf(false) }
     var isFamilyPopupOpen by remember { mutableStateOf(false) }
@@ -107,14 +85,14 @@ fun MainScreen(
     var showAddDeviceDialog by remember { mutableStateOf(false) }
     var showNotificationHistory by remember { mutableStateOf(false) }
     var isCircleDigestOpen by remember { mutableStateOf(false) }
-    var editingSafeZone by remember { mutableStateOf<com.example.data.SafeZone?>(null) }
+    var editingSafeZone by remember { mutableStateOf<SafeZone?>(null) }
     var showAddSafeZoneDialog by remember { mutableStateOf(false) }
 
     val shouldOpenFromIntent by shouldOpenNotificationHistoryFlow.collectAsStateWithLifecycle()
     LaunchedEffect(shouldOpenFromIntent) {
         if (shouldOpenFromIntent) {
             showNotificationHistory = true
-            if (shouldOpenNotificationHistoryFlow is kotlinx.coroutines.flow.MutableStateFlow) {
+            if (shouldOpenNotificationHistoryFlow is MutableStateFlow) {
                 shouldOpenNotificationHistoryFlow.value = false
             }
         }
@@ -125,10 +103,7 @@ fun MainScreen(
         logs.count { it.timestamp >= dayAgo }
     }
 
-
-    // Top toast alert notification channel overlay
     var activeAlertMessage by remember { mutableStateOf<String?>(null) }
-    // Full-screen SOS overlay — shown when a SOS alert is triggered
     var activeSosOverlay by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -138,17 +113,15 @@ fun MainScreen(
             val isProximityAlert = message.contains("Approaching Alert") || message.contains("getting close") || message.contains("close to your location") || message.contains("minutes away") || message.contains("close to Home") || message.contains("arrived Home")
 
             if (isDepartureAlert || isArrivalAlert || isProximityAlert) {
-                com.example.data.VoiceAnnouncementManager.announceIfEnabled(context, message)
+                VoiceAnnouncementManager.announceIfEnabled(context, message)
             }
             if (message.contains("SOS ALERT") || message.contains("SOS BEACON")) {
-                // Show full-screen SOS overlay for 5 seconds
                 activeSosOverlay = message
                 coroutineScope.launch {
                     delay(5000)
                     activeSosOverlay = null
                 }
             } else {
-                // Show regular toast for 3.5 seconds (replaces current if any)
                 activeAlertMessage = message
                 coroutineScope.launch {
                     delay(3500)
@@ -158,31 +131,25 @@ fun MainScreen(
         }
     }
 
-
-
-    // Handle system back gesture / back button to naturally close open panels
     BackHandler(enabled = isSettingsOpen || isFamilyPopupOpen || showNotificationHistory || isCircleDigestOpen || isShoppingListPopupOpen || showAddSafeZoneDialog) {
-        if (showNotificationHistory) {
-            showNotificationHistory = false
-        } else if (isSettingsOpen) {
-            isSettingsOpen = false
-        } else if (isCircleDigestOpen) {
-            isCircleDigestOpen = false
-        } else if (isShoppingListPopupOpen) {
-            isShoppingListPopupOpen = false
-        } else if (showAddSafeZoneDialog) {
-            showAddSafeZoneDialog = false
-        } else if (isFamilyPopupOpen) {
-            isFamilyPopupOpen = false
+        when {
+            showNotificationHistory -> showNotificationHistory = false
+            isSettingsOpen -> isSettingsOpen = false
+            isCircleDigestOpen -> isCircleDigestOpen = false
+            isShoppingListPopupOpen -> isShoppingListPopupOpen = false
+            showAddSafeZoneDialog -> showAddSafeZoneDialog = false
+            isFamilyPopupOpen -> isFamilyPopupOpen = false
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(CosmicBlack)
-    ) {
-        // Android System Status Bar Protection Scrim (Ensures Clock, Battery, 5G & Notifications are 100% visible)
+    val openWhatsApp: (FamilyMember) -> Unit = { member ->
+        openWhatsAppForMember(context, member) { viewModel.triggerUIFeedback(it) }
+    }
+    val openGoogleMaps: (FamilyMember) -> Unit = { member ->
+        openGoogleMapsForMember(context, member, { viewModel.selectedMemberId.value = it }) { viewModel.triggerUIFeedback(it) }
+    }
+
+    Box(modifier = modifier.fillMaxSize().background(CosmicBlack)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -192,65 +159,6 @@ fun MainScreen(
                 .zIndex(98f)
         )
 
-        // WhatsApp Action Helper
-        val openWhatsApp = { member: FamilyMember ->
-            val phone = member.phoneNumber
-            if (phone.isBlank()) {
-                viewModel.triggerUIFeedback("No phone number set for ${member.name}. Set it in Settings.")
-            } else {
-                val cleanPhone = com.example.data.GeoUtils.sanitizePhoneNumber(phone).trimStart('+')
-                val url = "https://wa.me/$cleanPhone"
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    intent.setPackage("com.whatsapp")
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        try {
-                            intent.setPackage("com.whatsapp.w4b")
-                            context.startActivity(intent)
-                        } catch (e2: Exception) {
-                            intent.setPackage(null)
-                            context.startActivity(intent)
-                        }
-                    }
-                } catch (e: Exception) {
-                    viewModel.triggerUIFeedback("Could not open WhatsApp link.")
-                }
-            }
-        }
-
-        // Google Maps Exact Location Helper
-        val openGoogleMaps = { member: FamilyMember ->
-            if (member.x == 0.0 && member.y == 0.0) {
-                viewModel.triggerUIFeedback("No GPS coordinates available for ${member.name}")
-            } else {
-                viewModel.selectedMemberId.value = member.id
-                val cleanName = member.name.replace(Regex("\\s*\\((You|Wife|Dad|Mama|Daughter|Older Daughter|Younger Daughter)\\)", RegexOption.IGNORE_CASE), "").trim()
-                val gmmIntentUri = android.net.Uri.parse("geo:${member.y},${member.x}?q=${member.y},${member.x}(${android.net.Uri.encode(cleanName)})")
-                val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri).apply {
-                    setPackage("com.google.android.apps.maps")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                try {
-                    context.startActivity(mapIntent)
-                } catch (_: Exception) {
-                    val webUri = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=${member.y},${member.x}")
-                    try {
-                        val webIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(webIntent)
-                    } catch (_: Exception) {
-                        viewModel.triggerUIFeedback("Could not open Google Maps.")
-                    }
-                }
-            }
-        }
-
-        // 1. Full Screen Radar Map occupying the background
         RadarMap(
             members = members,
             selectedMemberId = selectedMemberId,
@@ -306,492 +214,105 @@ fun MainScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Big STOP Overlay on the phone/tablet that is currently ringing
         if (isThisDeviceRinging) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xD909090B))
-                    .zIndex(250f)
-                    .clickable(enabled = true) {},
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .widthIn(max = 360.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF121215),
-                    border = BorderStroke(2.dp, Color(0xFFEF4444)),
-                    shadowElevation = 24.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text("🚨", fontSize = 48.sp)
-                        Text(
-                            text = "FIND MY PHONE",
-                            color = Color(0xFFEF4444),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.5.sp
-                        )
-                        Text(
-                            text = "This device is ringing!",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Button(
-                            onClick = { viewModel.stopLocalAlarm() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFEF4444),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(72.dp)
-                        ) {
-                            Text(
-                                text = "STOP",
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 2.sp
-                            )
-                        }
-                    }
-                }
-            }
+            FindMyPhoneStopOverlay(onStopAlarm = { viewModel.stopLocalAlarm() })
         }
 
-        // Top Floating HUD Banner when Find My Phone Alarm is active
         if (activeRingingMembers.isNotEmpty()) {
-            val ringingNames = members.filter { activeRingingMembers.contains(it.id) || activeRingingMembers.contains(it.name) }
-                .joinToString(", ") { it.name }
-                .ifEmpty { "Phone" }
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 54.dp, start = 16.dp, end = 16.dp)
-                    .zIndex(99f),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xF0E53935),
-                border = BorderStroke(1.5.dp, Color(0xFFFF8A80)),
-                shadowElevation = 8.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("🚨", fontSize = 16.sp, maxLines = 1, softWrap = false)
-                    Text(
-                        text = "Ringing $ringingNames loudly...",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Button(
-                        onClick = {
-                            activeRingingMembers.forEach { memberId ->
-                                viewModel.stopFindMyPhone(memberId)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp)
-                    ) {
-                        Text(
-                            text = "🔕 Stop Ringing",
-                            color = Color(0xFFD32F2F),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
+            ActiveRingingBanner(
+                members = members,
+                activeRingingMembers = activeRingingMembers,
+                onStopMemberAlarm = { viewModel.stopFindMyPhone(it) }
+            )
         }
 
-        // 2. FLOATING OVERLAY QUICK ACTIONS BUBBLES (Bottom-Left)
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .navigationBarsPadding()
-                .padding(start = 16.dp, bottom = 24.dp)
-                .zIndex(75f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                // 1. Family Members Quick Focus Bubble (Leftmost)
-                Column(
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AnimatedVisibility(
-                        visible = isFamilyPopupOpen,
-                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = 340.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            fun getMemberLabel(m: com.example.data.FamilyMember, isMe: Boolean): String {
-                                val cleanName = m.name.replace(Regex("\\s*\\((You|Wife|Dad|Mama|Daughter|Older Daughter|Younger Daughter)\\)", RegexOption.IGNORE_CASE), "").trim()
-                                if (isMe) return "$cleanName (You)"
-                                val lower = cleanName.lowercase()
-                                return when {
-                                    lower.contains("louis") || lower.contains("dad") -> "$cleanName (Dad)"
-                                    lower.contains("annette") || lower.contains("wife") || lower.contains("mom") || lower.contains("mama") || lower.contains("mum") -> "$cleanName (Wife)"
-                                    lower.contains("isabel") || lower.contains("eloise") || lower.contains("daughter") -> "$cleanName (Daughter)"
-                                    else -> cleanName
-                                }
-                            }
-
-                            val orderedPopupMembers = listOfNotNull(members.firstOrNull { it.id == "me" }) +
-                                members.filter { it.id != "me" }
-                            orderedPopupMembers.forEach { member ->
-                                SubFamilyBubble(
-                                    member = member,
-                                    labelText = getMemberLabel(member, isMe = member.id == "me"),
-                                    isSelected = selectedMemberId == member.id,
-                                    onOpenGoogleMaps = {
-                                        isFamilyPopupOpen = false
-                                        openGoogleMaps(member)
-                                    }
-                                ) {
-                                    isFamilyPopupOpen = false
-                                    viewModel.selectedMemberId.value = member.id
-                                    focusMemberNonce++
-                                }
-                            }
-
-                        }
-                    }
-
-                    FloatingActionButton(
-                        onClick = { isFamilyPopupOpen = !isFamilyPopupOpen },
-                        containerColor = CosmicSlateCard,
-                        contentColor = RadarCyan,
-                        shape = CircleShape,
-                        modifier = Modifier.size(46.dp).border(1.dp, SlateBorder, CircleShape),
-                        elevation = FloatingActionButtonDefaults.elevation(4.dp)
-                    ) {
-                        Text("👤", fontSize = 18.sp)
-                    }
-                }
+        FamilyQuickFocusFab(
+            members = members,
+            selectedMemberId = selectedMemberId,
+            isFamilyPopupOpen = isFamilyPopupOpen,
+            onTogglePopup = { isFamilyPopupOpen = !isFamilyPopupOpen },
+            onSelectMember = { memberId ->
+                isFamilyPopupOpen = false
+                viewModel.selectedMemberId.value = memberId
+                focusMemberNonce++
+            },
+            onOpenGoogleMaps = { member ->
+                isFamilyPopupOpen = false
+                openGoogleMaps(member)
             }
-        }
+        )
 
-        // 4. INTERACTIVE SHOPPING LIST OVERLAY DIALOG
         if (isShoppingListPopupOpen) {
-            AlertDialog(
-                onDismissRequest = { isShoppingListPopupOpen = false },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(onClick = { isShoppingListPopupOpen = false }) {
-                        Text("Close", color = RadarCyan, fontWeight = FontWeight.Bold)
-                    }
-                },
-                title = null,
-                text = {
-                    Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-                        val listState = rememberScrollState()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(listState)
-                        ) {
-                            ShoppingListControls(
-                                shoppingItems = shoppingItems,
-                                familyMembers = members,
-                                onAddItem = { name, memberId, memberName -> viewModel.addShoppingItem(name, memberId, memberName) },
-                                onToggleItem = { item -> viewModel.toggleShoppingItem(item) },
-                                onDeleteItem = { item -> viewModel.deleteShoppingItem(item) }
-                            )
-                        }
-                    }
-                },
-                containerColor = CosmicSlateCard,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.padding(16.dp)
+            ShoppingListPopupDialog(
+                shoppingItems = shoppingItems,
+                members = members,
+                onAddItem = { name, memberId, memberName -> viewModel.addShoppingItem(name, memberId, memberName) },
+                onToggleItem = { item -> viewModel.toggleShoppingItem(item) },
+                onDeleteItem = { item -> viewModel.deleteShoppingItem(item) },
+                onDismiss = { isShoppingListPopupOpen = false }
             )
         }
 
-        // 5. OTA APP UPDATE AVAILABLE DIALOG
         availableUpdate?.let { update ->
-            AlertDialog(
-                onDismissRequest = { if (updateDownloadProgress == null) viewModel.dismissUpdateDialog() },
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("🚀", fontSize = 20.sp)
-                        Text("Kin-Tracker Update v${update.versionName}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = update.releaseNotes,
-                            color = TextSecondary,
-                            fontSize = 14.sp
-                        )
-
-                        if (updateDownloadProgress != null) {
-                            val progress = updateDownloadProgress!!
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                LinearProgressIndicator(
-                                    progress = { progress },
-                                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                                    color = RadarCyan,
-                                    trackColor = Color.White.copy(alpha = 0.1f)
-                                )
-                                Text(
-                                    text = "Downloading... ${(progress * 100).toInt()}%",
-                                    color = RadarCyan,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { viewModel.startOtaUpdateDownload(update) },
-                        enabled = updateDownloadProgress == null,
-                        colors = ButtonDefaults.buttonColors(containerColor = RadarCyan)
-                    ) {
-                        Text(
-                            text = if (updateDownloadProgress != null) "Downloading..." else "Update Now",
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                dismissButton = {
-                    if (updateDownloadProgress == null) {
-                        TextButton(onClick = { viewModel.dismissUpdateDialog() }) {
-                            Text("Later", color = TextSecondary)
-                        }
-                    }
-                },
-                containerColor = CosmicSlateCard,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.padding(16.dp)
+            OtaUpdateDialog(
+                update = update,
+                updateDownloadProgress = updateDownloadProgress,
+                onStartDownload = { viewModel.startOtaUpdateDownload(update) },
+                onDismiss = { viewModel.dismissUpdateDialog() }
             )
         }
 
-        // 3. SETTINGS & SIMULATION FULLSCREEN SLIDE OVERLAY SHEET
-        AnimatedVisibility(
+        MainSettingsSheet(
             visible = isSettingsOpen,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(90f)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = CosmicBlack
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(top = 12.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f).padding(end = 6.dp)
-                        ) {
-                            Text("⚙️", fontSize = 16.sp, maxLines = 1, softWrap = false)
-                            Text(
-                                text = "Circle Settings",
-                                color = TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Surface(
-                                color = RadarCyan.copy(alpha = 0.15f),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, RadarCyan.copy(alpha = 0.4f)),
-                                modifier = Modifier.clickable { viewModel.checkForAppUpdatesManually() }
-                            ) {
-                                Text(
-                                    text = "v${com.example.BuildConfig.VERSION_NAME} • Update",
-                                    color = RadarCyan,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = { isSettingsOpen = false },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF059669),
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .height(36.dp)
-                                .testTag("close_settings_button")
-                        ) {
-                            Text(
-                                text = "◀  Map",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-
-                    val settingsScrollState = rememberScrollState()
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(settingsScrollState),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        SettingsHub(
-                            myDeviceName = myDeviceName,
-                            myDeviceColorHex = myDeviceColor,
-                            myDeviceEmoji = myDeviceEmoji,
-                            myDevicePhone = myDevicePhone,
-                            onUpdateProfile = { name, color, emoji, phone, photoPath ->
-                                viewModel.updateMyDeviceProfile(name, color, emoji, phone, photoPath)
-                            },
-                            ghostModeExpiryTime = ghostModeExpiryTime,
-                            onToggleGhostMode = { enabled -> viewModel.toggleGhostMode(enabled) },
-                            activeGroupPinCode = activeGroupPinCode,
-                            groupPinMappings = groupPinMappings,
-                            members = members,
-                            myDeviceUUID = myDeviceUUID,
-                            activeGroupCreatorId = activeGroupCreatorId,
-                            onJoinGroupWithPin = { pin -> viewModel.joinGroupWithPin(pin) },
-                            onCreateGroupWithPin = { name -> viewModel.createGroupWithPin(name) },
-                            onDeleteGroupPinFromHistory = { mapping -> viewModel.deleteGroupPinFromHistory(mapping) },
-                            onKickMember = { memberId -> viewModel.kickGroupMember(memberId) },
-                            onUpdateActiveGroupSettings = { newName, newPin -> viewModel.updateActiveGroupSettings(newName, newPin) },
-                            onSelectActiveCircle = { pin -> viewModel.selectActiveCircle(pin) },
-                            onOpenAddDevice = { showAddDeviceDialog = true },
-                            homeLat = homeLat,
-                            homeLng = homeLng,
-                            homeRadiusMeters = homeRadiusMeters,
-                            onUpdateHomeRadius = { viewModel.updateHomeRadius(it) },
-                            onCalibrateHome = { viewModel.setHomeToCurrentLocation() },
-                            workLat = workLat,
-                            workLng = workLng,
-                            isWorkCalibrated = isWorkCalibrated,
-                            workRadiusMeters = workRadiusMeters,
-                            onUpdateWorkRadius = { viewModel.updateWorkRadius(it) },
-                            onCalibrateWork = { viewModel.setWorkToCurrentLocation() },
-                            onClearWork = { viewModel.clearWorkLocation() },
-                            isDepartureAlertsEnabled = isDepartureAlertsEnabled,
-                            onToggleDepartureAlerts = { viewModel.toggleDepartureAlerts(it) },
-                            isVoiceAnnouncementsEnabled = isVoiceAnnouncementsEnabled,
-                            onToggleVoiceAnnouncements = { viewModel.toggleVoiceAnnouncements(it) },
-                            notificationVolume = notificationVolume,
-                            onUpdateNotificationVolume = { viewModel.updateNotificationVolume(it) },
-                            onTestNotificationSound = { viewModel.playNotificationPreview() },
-                            proximityAlertDistanceMeters = proximityAlertDistanceMeters,
-                            onUpdateProximityAlertDistance = { viewModel.updateProximityAlertDistance(it) },
-                            isLocationPaused = isLocationPaused,
-                            onToggleLocationPaused = { viewModel.toggleLocationPaused(it) },
-                            isCloudSyncEnabled = isCloudSyncEnabled,
-                            groupSyncToken = groupSyncToken,
-                            cloudStatusText = cloudStatusText,
-                            onToggleCloudSync = { enabled ->
-                                viewModel.toggleCloudSync(enabled, groupSyncToken, myDeviceName, myDeviceColor, myDeviceEmoji, myDevicePhone)
-                            },
-                            activityLogs = logs,
-                            onClearLogs = { viewModel.clearLogHistory() },
-                            onOpenFeedback = { isFeedbackOpen = true },
-                            onCleanDuplicates = { viewModel.cleanDuplicates() },
-                            onDeleteMember = { member -> viewModel.deleteFamilyMember(member.id) },
-                            onToggleMemberTracking = { memberId -> viewModel.toggleMemberTracking(memberId) },
-                            onUpdateMember = { member -> viewModel.updateFamilyMember(member) },
-                            onOpenGoogleMaps = openGoogleMaps,
-                            onSelectTrip = { trip ->
-                                com.example.data.TelemetryWebSocketManager.selectTrip(trip)
-                                isSettingsOpen = false
-                            },
-                            onOpenCircleDigest = {
-                                isSettingsOpen = false
-                                isCircleDigestOpen = true
-                            },
-                            onOpenShoppingList = {
-                                isSettingsOpen = false
-                                isShoppingListPopupOpen = true
-                            },
-                            onOpenAddSafeZone = {
-                                isSettingsOpen = false
-                                showAddSafeZoneDialog = true
-                            },
-                            safeZones = safeZones,
-                            onEditSafeZone = { z ->
-                                editingSafeZone = z
-                                isSettingsOpen = false
-                                showAddSafeZoneDialog = true
-                            },
-                            onDeleteSafeZone = { z -> viewModel.removeSafeZone(z) },
-                            shoppingActiveCount = shoppingItems.count { !it.isChecked },
-                            serverUrl = serverUrl,
-                            onUpdateServerUrl = { newUrl -> viewModel.updateServerUrl(newUrl) },
-                            onLoadTrips = { viewModel.loadCompletedTripsOnDemand() }
-                        )
-                    }
-                }
-            }
-        }
+            viewModel = viewModel,
+            members = members,
+            logs = logs,
+            safeZones = safeZones,
+            shoppingItems = shoppingItems,
+            groupPinMappings = groupPinMappings,
+            activeGroupPinCode = activeGroupPinCode,
+            activeGroupCreatorId = activeGroupCreatorId,
+            myDeviceName = myDeviceName,
+            myDeviceColor = myDeviceColor,
+            myDeviceEmoji = myDeviceEmoji,
+            myDevicePhone = myDevicePhone,
+            myDeviceUUID = myDeviceUUID,
+            ghostModeExpiryTime = ghostModeExpiryTime,
+            homeLat = homeLat,
+            homeLng = homeLng,
+            homeRadiusMeters = homeRadiusMeters,
+            workLat = workLat,
+            workLng = workLng,
+            isWorkCalibrated = isWorkCalibrated,
+            workRadiusMeters = workRadiusMeters,
+            isDepartureAlertsEnabled = isDepartureAlertsEnabled,
+            isVoiceAnnouncementsEnabled = isVoiceAnnouncementsEnabled,
+            notificationVolume = notificationVolume,
+            proximityAlertDistanceMeters = proximityAlertDistanceMeters,
+            isLocationPaused = isLocationPaused,
+            isCloudSyncEnabled = isCloudSyncEnabled,
+            groupSyncToken = groupSyncToken,
+            cloudStatusText = cloudStatusText,
+            serverUrl = serverUrl,
+            onCloseSettings = { isSettingsOpen = false },
+            onOpenAddDevice = { showAddDeviceDialog = true },
+            onOpenFeedback = { isFeedbackOpen = true },
+            onOpenGoogleMaps = openGoogleMaps,
+            onOpenCircleDigest = { isSettingsOpen = false; isCircleDigestOpen = true },
+            onOpenShoppingList = { isSettingsOpen = false; isShoppingListPopupOpen = true },
+            onOpenAddSafeZone = { isSettingsOpen = false; showAddSafeZoneDialog = true },
+            onEditSafeZone = { z -> editingSafeZone = z; isSettingsOpen = false; showAddSafeZoneDialog = true }
+        )
 
         if (isFeedbackOpen) {
-            com.example.ui.FeedbackDialog(
+            FeedbackDialog(
                 onDismiss = { isFeedbackOpen = false },
-                onFeedbackSubmitted = {
-                    viewModel.triggerUIFeedback("Thank you for your feedback! 🚀")
-                }
+                onFeedbackSubmitted = { viewModel.triggerUIFeedback("Thank you for your feedback! 🚀") }
             )
         }
 
         if (showNotificationHistory) {
-            com.example.ui.NotificationHistorySheet(
+            NotificationHistorySheet(
                 logs = logs,
                 onDismiss = { showNotificationHistory = false },
                 onClearLogs = { viewModel.clearLogHistory() },
@@ -805,7 +326,7 @@ fun MainScreen(
         if (showAddDeviceDialog) {
             val activeCircle = groupPinMappings.firstOrNull { it.pinCode == activeGroupPinCode }
             val activeCircleName = activeCircle?.groupName?.ifBlank { "Family Circle" } ?: "Family Circle"
-            com.example.ui.AddDeviceDialog(
+            AddDeviceDialog(
                 activeGroupPinCode = activeGroupPinCode,
                 activeGroupName = activeCircleName,
                 members = members,
@@ -818,14 +339,14 @@ fun MainScreen(
         }
 
         if (isCircleDigestOpen) {
-            com.example.ui.CircleDigestDashboard(
+            CircleDigestDashboard(
                 isReset = isCircleDigestReset,
                 onReset = { viewModel.resetCircleDigest() },
                 onDismiss = { isCircleDigestOpen = false }
             )
         }
 
-        com.example.ui.map.AddSafeZoneDialog(
+        AddSafeZoneDialog(
             visible = showAddSafeZoneDialog,
             onDismiss = { showAddSafeZoneDialog = false; editingSafeZone = null },
             onAddSafeZone = { z -> if (editingSafeZone != null) viewModel.updateSafeZone(z) else viewModel.addSafeZone(z) },
@@ -835,7 +356,6 @@ fun MainScreen(
             editingZone = editingSafeZone
         )
 
-        // Floating Dynamic Alerts Toast HUD Overlay (drawn last = always on top in Box)
         FloatingAlertToast(
             activeAlertMessage = activeAlertMessage,
             modifier = Modifier
@@ -845,100 +365,10 @@ fun MainScreen(
                 .zIndex(100f)
         )
 
-        // Full-Screen SOS Emergency Overlay — covers everything, impossible to miss
         SosEmergencyOverlay(
             activeSosOverlay = activeSosOverlay,
             onDismiss = { activeSosOverlay = null },
             modifier = Modifier.fillMaxSize()
         )
-    }
-}
-
-
-
-@Composable
-fun SubFamilyBubble(
-    member: com.example.data.FamilyMember,
-    labelText: String,
-    isSelected: Boolean = false,
-    onOpenGoogleMaps: (() -> Unit)? = null,
-    onClick: () -> Unit
-) {
-    val color = try {
-        androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(member.avatarColorHex))
-    } catch (e: Exception) {
-        androidx.compose.ui.graphics.Color(0xFF00E5FF) // RadarCyan equivalent
-    }
-
-    Row(
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .widthIn(max = 280.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .background(if (isSelected) PrimaryCosmic else CosmicSlateCard, CircleShape)
-            .border(1.5.dp, if (isSelected) RadarCyan else SlateBorder, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .testTag("sub_family_bubble_${member.id}")
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(color, CircleShape)
-                .border(1.dp, androidx.compose.ui.graphics.Color.White, CircleShape),
-            contentAlignment = androidx.compose.ui.Alignment.Center
-        ) {
-            if (member.photoPath.isNotBlank() && java.io.File(member.photoPath).exists()) {
-                val bitmap = remember(member.photoPath) {
-                    try { android.graphics.BitmapFactory.decodeFile(member.photoPath) } catch (_: Exception) { null }
-                }
-                if (bitmap != null) {
-                    androidx.compose.foundation.Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = "Profile Photo",
-                        modifier = Modifier.fillMaxSize().clip(CircleShape),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                    )
-                } else {
-                    Text(
-                        text = member.avatarEmoji.ifBlank { member.name.take(1).uppercase() },
-                        fontSize = 14.sp
-                    )
-                }
-            } else {
-                Text(
-                    text = member.avatarEmoji.ifBlank { member.name.take(1).uppercase() },
-                    fontSize = 14.sp
-                )
-            }
-        }
-        Text(
-            text = labelText,
-            color = TextPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        Surface(
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable { onOpenGoogleMaps?.invoke() ?: onClick() }
-                .semantics { contentDescription = "Open ${member.name} in Google Maps" }
-                .testTag("sub_family_google_maps_${member.id}"),
-            color = Color.White.copy(alpha = 0.08f),
-            shape = CircleShape,
-            border = BorderStroke(1.dp, SlateBorder.copy(alpha = 0.6f))
-        ) {
-            Text(
-                text = "🗺️",
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-            )
-        }
     }
 }

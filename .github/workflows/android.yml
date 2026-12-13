@@ -14,6 +14,20 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
 
+    - name: Set up Node.js & Test Backend Server
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install & Test Backend Server
+      run: |
+        if [ -f server/package-lock.json ]; then
+          npm --prefix server ci
+        else
+          npm --prefix server install --no-audit --no-fund
+        fi
+        npm --prefix server test
+
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
@@ -24,10 +38,11 @@ jobs:
     - name: Grant Execute Permission for Gradle Wrapper
       run: chmod +x gradlew || true
 
+    - name: Run Android Unit Tests
+      run: ./gradlew testDebugUnitTest --no-daemon
+
     - name: Build with Gradle
-      run: |
-        # In this workspace, Gradle is preconfigured. We run assembleDebug to generate the APK.
-        gradle assembleDebug --no-daemon
+      run: ./gradlew assembleDebug --no-daemon
 
     - name: Upload Debug APK Artifact
       continue-on-error: true

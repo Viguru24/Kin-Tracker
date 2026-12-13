@@ -31,9 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FamilyMember
+import com.example.ui.dialogs.saveProcessedProfileImage
+import com.example.ui.dialogs.saveUriToInternalStorage
 import com.example.ui.theme.*
 import java.io.File
-import java.io.FileOutputStream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -438,132 +439,5 @@ fun MemberEditDialog(
         shape = RoundedCornerShape(16.dp),
         tonalElevation = 6.dp
     )
-}
-
-private fun saveUriToInternalStorage(context: android.content.Context, uri: Uri): File? {
-    return try {
-        // 1. Get EXIF orientation from original stream
-        val orientation = try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val exif = androidx.exifinterface.media.ExifInterface(stream)
-                val ori = exif.getAttributeInt(
-                    androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-                    androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
-                )
-                when (ori) {
-                    androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
-                    androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180
-                    androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270
-                    else -> 0
-                }
-            } ?: 0
-        } catch (e: Exception) {
-            0
-        }
-
-        // 2. Decode image with downscaling to avoid OutOfMemoryError
-        val options = android.graphics.BitmapFactory.Options().apply {
-            inJustDecodeBounds = true
-        }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            android.graphics.BitmapFactory.decodeStream(stream, null, options)
-        }
-
-        val maxDim = 1000
-        var scale = 1
-        if (options.outWidth > maxDim || options.outHeight > maxDim) {
-            scale = maxOf(options.outWidth / maxDim, options.outHeight / maxDim)
-        }
-
-        val decodeOptions = android.graphics.BitmapFactory.Options().apply {
-            inSampleSize = scale
-        }
-
-        var bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-            android.graphics.BitmapFactory.decodeStream(stream, null, decodeOptions)
-        } ?: return null
-
-        // 3. Rotate bitmap upright based on original EXIF orientation
-        if (orientation != 0) {
-            val matrix = android.graphics.Matrix().apply { postRotate(orientation.toFloat()) }
-            val rotated = android.graphics.Bitmap.createBitmap(
-                bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
-            )
-            if (rotated != bitmap) {
-                bitmap.recycle()
-            }
-            bitmap = rotated
-        }
-
-        // 4. Save to files directory as compressed JPEG
-        val fileName = "profile_${System.currentTimeMillis()}.jpg"
-        val file = File(context.filesDir, fileName)
-        FileOutputStream(file).use { out ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
-        }
-        bitmap.recycle()
-        file
-    } catch (e: Exception) {
-        e.printStackTrace()
-        null
-    }
-}
-
-private fun saveProcessedProfileImage(
-    context: android.content.Context,
-    sourcePath: String,
-    zoom: Float,
-    rotation: Float,
-    panXFraction: Float,
-    panYFraction: Float
-): File? {
-    return try {
-        val orig = android.graphics.BitmapFactory.decodeFile(sourcePath) ?: return null
-        
-        // 1. Rotate the original bitmap first to align with the visual preview
-        val rotatedOrig = if (rotation != 0f) {
-            val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
-            val rotated = android.graphics.Bitmap.createBitmap(orig, 0, 0, orig.width, orig.height, matrix, true)
-            if (rotated != orig) {
-                orig.recycle()
-            }
-            rotated
-        } else {
-            orig
-        }
-        
-        val Wr = rotatedOrig.width
-        val Hr = rotatedOrig.height
-        
-        // 2. Calculate crop size and max pan values on the rotated bitmap
-        val cropSize = (minOf(Wr, Hr) / zoom).toInt()
-        val maxPanXImage = (Wr - cropSize) / 2
-        val maxPanYImage = (Hr - cropSize) / 2
-        
-        // 3. Compute top-left corner coordinates using drag fractions
-        val x = ((Wr - cropSize) / 2 - panXFraction * maxPanXImage).toInt()
-        val y = ((Hr - cropSize) / 2 - panYFraction * maxPanYImage).toInt()
-        
-        val safeX = x.coerceIn(0, Wr - cropSize)
-        val safeY = y.coerceIn(0, Hr - cropSize)
-        
-        // 4. Crop the selected region
-        val cropped = android.graphics.Bitmap.createBitmap(rotatedOrig, safeX, safeY, cropSize, cropSize)
-        
-        val fileName = "profile_${System.currentTimeMillis()}.jpg"
-        val destFile = File(context.filesDir, fileName)
-        FileOutputStream(destFile).use { out ->
-            cropped.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
-        }
-        
-        if (cropped != rotatedOrig) {
-            cropped.recycle()
-        }
-        rotatedOrig.recycle()
-        destFile
-    } catch (e: Exception) {
-        e.printStackTrace()
-        null
-    }
 }
 
