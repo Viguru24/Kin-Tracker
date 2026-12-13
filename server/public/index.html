@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
     <title>Kin-Tracker Sovereign VPS Radar & Command Center</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,9 +16,8 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22 width=%2232%22 height=%2232%22><text y=%2226%22 font-size=%2226%22>📡</text></svg>">
 </head>
 <body class="theme-dark">
-    <!-- BACKGROUND GRID & GLOWS -->
-    <div class="bg-mesh"></div>
-    <div class="radar-scan-line"></div>
+    <div class="bg-mesh" aria-hidden="true"></div>
+    <div class="radar-scan-line" aria-hidden="true"></div>
 
     <!-- AUTH LOGIN MODAL OVERLAY -->
     <dialog id="authModal" class="modal-dialog" closedby="none" aria-labelledby="authModalTitle">
@@ -28,15 +28,15 @@
                     <span class="icon-core">📡</span>
                 </div>
                 <h1 id="authModalTitle" class="brand-title">KIN-TRACKER</h1>
-                <p class="brand-subtitle">Sovereign VPS Radar & Command Center</p>
+                <p class="brand-subtitle">Sovereign VPS Radar &amp; Command Center</p>
             </div>
-            
-            <form id="loginForm" class="login-form">
+
+            <form id="loginForm" class="login-form" aria-labelledby="authModalTitle">
                 <div class="form-group">
                     <label for="adminKeyInput">Admin Access Passcode</label>
                     <div class="input-wrapper">
                         <span class="input-icon" aria-hidden="true">🔐</span>
-                        <input type="password" id="adminKeyInput" placeholder="Enter Sovereign Admin Passcode" autofocus autocomplete="current-password" required>
+                        <input type="password" id="adminKeyInput" name="adminKey" placeholder="Enter Sovereign Admin Passcode" autofocus autocomplete="current-password" required>
                     </div>
                 </div>
                 <button type="submit" id="loginBtn" class="btn btn-primary btn-glow btn-block">
@@ -53,24 +53,22 @@
 
     <!-- MAIN APP DASHBOARD WRAPPER -->
     <div id="dashboardApp" class="app-container hidden">
-        <!-- TOP NAV / COMMAND BAR -->
         <header class="app-header glass-nav">
             <div class="nav-left">
                 <div class="brand-pill">
-                    <div class="radar-dot active"></div>
+                    <div class="radar-dot active" aria-hidden="true"></div>
                     <span class="brand-name">KIN-TRACKER</span>
                     <span class="version-tag">VPS v2.0</span>
                 </div>
 
                 <div class="circle-picker-wrapper">
                     <label for="circleSelect" class="picker-label">Circle:</label>
-                    <select id="circleSelect" class="custom-select">
+                    <select id="circleSelect" name="circleId" class="custom-select">
                         <option value="">Loading Circles...</option>
                     </select>
                 </div>
             </div>
 
-            <!-- EMERGENCY GLOBAL ALERT BANNER -->
             <div id="globalSosBanner" class="sos-banner-compact hidden" role="alert">
                 <span class="sos-pulse" aria-hidden="true">🚨</span>
                 <span id="sosBannerText">ACTIVE EMERGENCY DISTRESS BEACON</span>
@@ -88,14 +86,14 @@
                         <span id="serverRam" class="telemetry-value mono">-- MB</span>
                     </div>
                     <div class="status-indicator live" id="serverStatusBadge">
-                        <span class="status-dot"></span>
+                        <span class="status-dot" aria-hidden="true"></span>
                         <span class="status-text">ONLINE</span>
                     </div>
                 </div>
 
                 <div class="nav-actions">
                     <button type="button" id="refreshBtn" class="btn btn-icon" aria-label="Refresh Live Data" title="Refresh Live Data">🔄</button>
-                    <button type="button" id="otaModalBtn" class="btn btn-emerald btn-sm" title="Manage Live OTA Releases & Rollback">📦 OTA Rollback</button>
+                    <button type="button" id="otaModalBtn" class="btn btn-emerald btn-sm" title="Manage Live OTA Releases &amp; Rollback">📦 OTA Rollback</button>
                     <button type="button" id="backupModalBtn" class="btn btn-secondary btn-sm" title="Database Snapshot">💾 Backup</button>
                     <button type="button" id="broadcastBtn" class="btn btn-accent btn-sm" title="Broadcast Message">📢 Broadcast</button>
                     <button type="button" id="logoutBtn" class="btn btn-outline btn-sm" title="Lock Console">🔒 Logout</button>
@@ -103,14 +101,13 @@
             </div>
         </header>
 
-        <!-- MAIN DASHBOARD CONTENT -->
         <main class="dashboard-body">
-            <h1 class="visually-hidden">Kin-Tracker Sovereign GPS Radar &amp; Command Center</h1>
+            <h1 class="visually-hidden">Kin-Tracker Sovereign GPS Radar & Command Center</h1>
+
             <!-- TOP METRICS STATS BAR -->
-            <section class="stats-grid">
-                <!-- STAT 1: ACTIVE KIN -->
+            <section class="stats-grid" aria-label="Circle Summary Metrics">
                 <div class="glass-card stat-card">
-                    <div class="stat-icon-wrapper cyan">👥</div>
+                    <div class="stat-icon-wrapper cyan" aria-hidden="true">👥</div>
                     <div class="stat-content">
                         <div class="stat-label">Active Kin Devices</div>
                         <div class="stat-number-row">
@@ -121,11 +118,10 @@
                     </div>
                 </div>
 
-                <!-- STAT 2: POWER TELEMETRY -->
                 <div class="glass-card stat-card">
-                    <div class="stat-icon-wrapper green">⚡</div>
+                    <div class="stat-icon-wrapper green" aria-hidden="true">⚡</div>
                     <div class="stat-content">
-                        <div class="stat-label">Power & Battery Health</div>
+                        <div class="stat-label">Power &amp; Battery Health</div>
                         <div class="stat-number-row">
                             <span id="statAvgBattery" class="stat-number">--%</span>
                             <span id="statChargingCount" class="stat-denom">⚡ 0 charging</span>
@@ -134,22 +130,20 @@
                     </div>
                 </div>
 
-                <!-- STAT 3: GEOFENCE RADAR -->
                 <div class="glass-card stat-card">
-                    <div class="stat-icon-wrapper amber">🛡️</div>
+                    <div class="stat-icon-wrapper amber" aria-hidden="true">🛡️</div>
                     <div class="stat-content">
                         <div class="stat-label">Geofence Zones</div>
                         <div class="stat-number-row">
                             <span id="statHomeStatus" class="stat-tag success">Home 140m</span>
                             <span id="statWorkStatus" class="stat-tag info">Work 75m</span>
                         </div>
-                        <div class="stat-subtext" id="statGeofenceSubtext">Calibrated & active</div>
+                        <div class="stat-subtext" id="statGeofenceSubtext">Calibrated &amp; active</div>
                     </div>
                 </div>
 
-                <!-- STAT 4: CLOUD AUDIO RELAY -->
                 <div class="glass-card stat-card">
-                    <div class="stat-icon-wrapper teal">🎙️</div>
+                    <div class="stat-icon-wrapper teal" aria-hidden="true">🎙️</div>
                     <div class="stat-content">
                         <div class="stat-label">Cloud Audio Relay</div>
                         <div class="stat-number-row">
@@ -163,11 +157,10 @@
 
             <!-- SPLIT MAIN WORKSPACE: RADAR MAP + CONTROL ROSTER -->
             <div class="workspace-grid">
-                <!-- LEFT / CENTER: INTERACTIVE LIVE RADAR MAP -->
-                <section class="glass-card map-panel">
+                <section class="glass-card map-panel" aria-label="Live Sovereign GPS Radar">
                     <div class="panel-header">
                         <div class="panel-title-group">
-                            <span class="panel-icon">🗺️</span>
+                            <span class="panel-icon" aria-hidden="true">🗺️</span>
                             <h2 class="panel-title">Live Sovereign GPS Radar</h2>
                             <span id="mapCircleName" class="badge-pill">Family Circle</span>
                         </div>
@@ -186,7 +179,6 @@
 
                     <div class="map-container-wrapper">
                         <div id="radarMap" class="radar-map"></div>
-                        <!-- MAP OVERLAY CONTROLS -->
                         <div id="mapCalibrateBanner" class="map-calibrate-banner hidden">
                             <span id="mapCalibrateText">Click anywhere on the map to set Home coordinates</span>
                             <button type="button" id="cancelMapCalibrateBtn" class="btn btn-xs btn-dark">Cancel</button>
@@ -194,19 +186,17 @@
                     </div>
                 </section>
 
-                <!-- RIGHT: FAMILY ROSTER & DEVICE CONTROLS -->
-                <section class="glass-card roster-panel">
+                <section class="glass-card roster-panel" aria-label="Family Devices &amp; Controls">
                     <div class="panel-header">
                         <div class="panel-title-group">
-                            <span class="panel-icon">📱</span>
-                            <h2 class="panel-title">Family Devices & Controls</h2>
+                            <span class="panel-icon" aria-hidden="true">📱</span>
+                            <h2 class="panel-title">Family Devices &amp; Controls</h2>
                         </div>
                         <div class="panel-actions">
-                            <button type="button" id="openCircleConfigBtn" class="btn btn-xs btn-primary" title="Configure Geofences & Circle">⚙️ Geofence Settings</button>
+                            <button type="button" id="openCircleConfigBtn" class="btn btn-xs btn-primary" title="Configure Geofences &amp; Circle">⚙️ Geofence Settings</button>
                         </div>
                     </div>
 
-                    <!-- INVITE CODE BANNER -->
                     <div class="invite-strip">
                         <div class="invite-info">
                             <span class="invite-label">CIRCLE INVITE CODE:</span>
@@ -218,7 +208,6 @@
                         </div>
                     </div>
 
-                    <!-- DEVICE CARDS LIST -->
                     <div id="membersList" class="members-roster-list">
                         <div class="empty-state">Loading family devices...</div>
                     </div>
@@ -227,18 +216,17 @@
 
             <!-- LOWER DUAL SECTION: LIVE AUDIO RELAY + REALTIME ACTIVITY FEED -->
             <div class="lower-grid">
-                <!-- AUDIO RELAY MONITOR -->
-                <section class="glass-card audio-feed-panel">
+                <section class="glass-card audio-feed-panel" aria-label="Live Audio Dispatch &amp; Relay">
                     <div class="panel-header">
                         <div class="panel-title-group">
-                            <span class="panel-icon">🎙️</span>
-                            <h3 class="panel-title">Live Audio Dispatch & Relay</h3>
+                            <span class="panel-icon" aria-hidden="true">🎙️</span>
+                            <h3 class="panel-title">Live Audio Dispatch &amp; Relay</h3>
                         </div>
                         <span id="audioBroadcastStatus" class="badge-pill">STANDBY</span>
                     </div>
                     <div class="audio-panel-body">
                         <div class="audio-status-card">
-                            <div class="audio-wave-visualizer" id="audioWave">
+                            <div class="audio-wave-visualizer" id="audioWave" aria-hidden="true">
                                 <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
                             </div>
                             <div class="audio-details">
@@ -254,300 +242,22 @@
                     </div>
                 </section>
 
-                <!-- REAL-TIME EVENT STREAM -->
-                <section class="glass-card event-stream-panel">
+                <section class="glass-card event-stream-panel" aria-label="Real-Time VPS Event Stream">
                     <div class="panel-header">
                         <div class="panel-title-group">
-                            <span class="panel-icon">⚡</span>
+                            <span class="panel-icon" aria-hidden="true">⚡</span>
                             <h3 class="panel-title">Real-Time VPS Event Stream</h3>
                         </div>
                         <button type="button" id="clearLogsBtn" class="btn btn-xs btn-outline">Clear View</button>
                     </div>
-                    <div id="eventStreamContainer" class="event-stream-container">
-                        <!-- Events populated dynamically -->
-                    </div>
+                    <div id="eventStreamContainer" class="event-stream-container"></div>
                 </section>
             </div>
         </main>
     </div>
 
-    <!-- MODAL: GEOFENCE & CIRCLE CONFIG -->
-    <dialog id="circleConfigModal" class="modal-dialog" closedby="any" aria-labelledby="circleConfigModalTitle">
-        <div class="glass-card config-modal animate-fade-in" style="max-width: 680px; max-height: 85vh; overflow-y: auto;">
-            <div class="modal-header">
-                <h2 id="circleConfigModalTitle">⚙️ Places & Safe Zones Manager</h2>
-                <button type="button" class="modal-close" data-close="circleConfigModal" aria-label="Close">✕</button>
-            </div>
-            <form id="circleConfigForm">
-                <div class="form-row">
-                    <div class="form-group flex-2">
-                        <label for="cfgCircleName">Circle Name</label>
-                        <input type="text" id="cfgCircleName" class="form-control" placeholder="e.g. Family Circle" required>
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="cfgCircleEmoji">Circle Icon</label>
-                        <input type="text" id="cfgCircleEmoji" class="form-control text-center" placeholder="👑" maxlength="4">
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="cfgInviteCode">Invite Code</label>
-                        <input type="text" id="cfgInviteCode" class="form-control mono" readonly>
-                    </div>
-                </div>
-
-                <!-- 1. HOME SAFE ZONE (FULLY CUSTOMIZABLE) -->
-                <div class="config-section">
-                    <div class="section-title text-emerald" style="display:flex; justify-content:space-between; align-items:center;">
-                        <span>🏠 Home Place</span>
-                        <span class="badge-pill secure-badge">Primary Safe Zone</span>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group flex-2">
-                            <label for="cfgHomeName">Place Name</label>
-                            <input type="text" id="cfgHomeName" class="form-control" placeholder="e.g. Home, Family House" value="Home">
-                        </div>
-                        <div class="form-group flex-1">
-                            <label for="cfgHomeEmoji">Icon / Emoji</label>
-                            <input type="text" id="cfgHomeEmoji" class="form-control text-center" placeholder="🏠" value="🏠" maxlength="4">
-                        </div>
-                        <div class="form-group flex-1">
-                            <label for="cfgHomeRadius">Radius (m)</label>
-                            <input type="number" id="cfgHomeRadius" class="form-control mono" min="20" max="2000" value="140" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group flex-1">
-                            <label for="cfgHomeLat">Latitude</label>
-                            <input type="number" step="any" id="cfgHomeLat" class="form-control mono" required>
-                        </div>
-                        <div class="form-group flex-1">
-                            <label for="cfgHomeLng">Longitude</label>
-                            <input type="number" step="any" id="cfgHomeLng" class="form-control mono" required>
-                        </div>
-                    </div>
-                    <div class="form-row-actions">
-                        <label class="checkbox-label" for="cfgHomeCalibrated">
-                            <input type="checkbox" id="cfgHomeCalibrated"> Active & Calibrated
-                        </label>
-                        <div class="btn-group">
-                            <button type="button" id="cfgSetHomeCurrentGPS" class="btn btn-xs btn-outline">📍 Browser GPS</button>
-                            <button type="button" id="cfgPickHomeOnMapBtn" class="btn btn-xs btn-emerald">🗺️ Pick on Map</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. SECONDARY WORK / OFFICE PLACE (FULLY CUSTOMIZABLE) -->
-                <div class="config-section">
-                    <div class="section-title text-cyan" style="display:flex; justify-content:space-between; align-items:center;">
-                        <span>🏢 Work Place</span>
-                        <span class="badge-pill">Secondary Safe Zone</span>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group flex-2">
-                            <label for="cfgWorkName">Place Name</label>
-                            <input type="text" id="cfgWorkName" class="form-control" placeholder="e.g. Annette's Work, Office" value="Work">
-                        </div>
-                        <div class="form-group flex-1">
-                            <label for="cfgWorkEmoji">Icon / Emoji</label>
-                            <input type="text" id="cfgWorkEmoji" class="form-control text-center" placeholder="🏢" value="🏢" maxlength="4">
-                        </div>
-                        <div class="form-group flex-1">
-                            <label for="cfgWorkRadius">Radius (m)</label>
-                            <input type="number" id="cfgWorkRadius" class="form-control mono" min="20" max="2000" value="75">
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group flex-1">
-                            <label for="cfgWorkLat">Latitude</label>
-                            <input type="number" step="any" id="cfgWorkLat" class="form-control mono">
-                        </div>
-                        <div class="form-group flex-1">
-                            <label for="cfgWorkLng">Longitude</label>
-                            <input type="number" step="any" id="cfgWorkLng" class="form-control mono">
-                        </div>
-                    </div>
-                    <div class="form-row-actions">
-                        <label class="checkbox-label" for="cfgWorkCalibrated">
-                            <input type="checkbox" id="cfgWorkCalibrated"> Active & Calibrated
-                        </label>
-                        <div class="btn-group">
-                            <button type="button" id="cfgSetWorkCurrentGPS" class="btn btn-xs btn-outline">📍 Browser GPS</button>
-                            <button type="button" id="cfgPickWorkOnMapBtn" class="btn btn-xs btn-cyan">🗺️ Pick on Map</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 3. ADDITIONAL CUSTOM PLACES (Eloisa's School, Isabel's Work, etc.) -->
-                <div class="config-section">
-                    <div class="section-title text-teal" style="display:flex; justify-content:space-between; align-items:center;">
-                        <span>📍 Additional Family Places & Schools</span>
-                        <button type="button" id="addNewPlaceBtn" class="btn btn-xs btn-teal">+ Add Place</button>
-                    </div>
-                    <div id="customSafeZonesList" class="custom-places-list">
-                        <!-- Custom Places populated dynamically -->
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-close="circleConfigModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-glow">Save Places & Calibration</button>
-                </div>
-            </form>
-        </div>
-    </dialog>
-
-    <!-- MODAL: ADD / EDIT CUSTOM PLACE -->
-    <dialog id="customPlaceModal" class="modal-dialog" closedby="any" aria-labelledby="customPlaceModalTitle">
-        <div class="glass-card config-modal animate-fade-in" style="max-width: 480px;">
-            <div class="modal-header">
-                <h2 id="customPlaceModalTitle">📍 Add Family Place</h2>
-                <button type="button" class="modal-close" data-close="customPlaceModal" aria-label="Close">✕</button>
-            </div>
-            <form id="customPlaceForm">
-                <input type="hidden" id="placeId">
-                <div class="form-row">
-                    <div class="form-group flex-2">
-                        <label for="placeNameInput">Place Name</label>
-                        <input type="text" id="placeNameInput" class="form-control" placeholder="e.g. Eloisa's School, Isabel's Work" required>
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="placeEmojiInput">Icon / Emoji</label>
-                        <input type="text" id="placeEmojiInput" class="form-control text-center" placeholder="🏫" value="🏫" maxlength="4" required>
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group flex-1">
-                        <label for="placeLatInput">Latitude</label>
-                        <input type="number" step="any" id="placeLatInput" class="form-control mono" placeholder="51.3294" required>
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="placeLngInput">Longitude</label>
-                        <input type="number" step="any" id="placeLngInput" class="form-control mono" placeholder="-0.1190" required>
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group flex-1">
-                        <label for="placeRadiusInput">Geofence Radius (meters)</label>
-                        <input type="number" id="placeRadiusInput" class="form-control mono" min="20" max="2000" value="100" required>
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="placeColorInput">Map Color</label>
-                        <input type="color" id="placeColorInput" class="form-control color-picker" value="#10B981">
-                    </div>
-                </div>
-                <div class="form-row-actions">
-                    <button type="button" id="placeSetCurrentGPS" class="btn btn-xs btn-outline">📍 Use Browser GPS</button>
-                    <button type="button" id="placePickOnMapBtn" class="btn btn-xs btn-teal">🗺️ Click on Map to Set</button>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-close="customPlaceModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-glow">Save Place</button>
-                </div>
-            </form>
-        </div>
-    </dialog>
-
-
-    <!-- MODAL: MEMBER CONTROL & REMOTE PHONE RINGING -->
-    <dialog id="memberControlModal" class="modal-dialog" closedby="any" aria-labelledby="memberModalTitle">
-        <div class="glass-card config-modal animate-fade-in">
-            <div class="modal-header">
-                <div class="modal-title-group">
-                    <div id="ctrlHeaderAvatar" class="modal-avatar" aria-hidden="true">📱</div>
-                    <div>
-                        <h2 id="memberModalTitle">Family Member Controls</h2>
-                        <p id="memberModalSubtitle" class="text-dim text-xs">Sovereign Over-the-Air Device Command</p>
-                    </div>
-                </div>
-                <button type="button" class="modal-close" data-close="memberControlModal" aria-label="Close">✕</button>
-            </div>
-
-            <!-- PROMINENT OVER-THE-AIR PHONE RING SECTION -->
-            <div class="ring-action-banner">
-                <div class="ring-banner-left">
-                    <div class="ring-pulse-icon" id="ringPulseIcon">🔔</div>
-                    <div>
-                        <div class="ring-title" id="ringActionTitle">Ring Phone Loudly</div>
-                        <div class="ring-subtitle" id="ringActionSubtitle">Sounds a high-decibel siren on their phone (even if on silent)</div>
-                    </div>
-                </div>
-                <div class="ring-banner-actions">
-                    <button type="button" id="ctrlPrimaryRingBtn" class="btn btn-primary btn-glow btn-ring-main">
-                        <span id="ringBtnIcon">🔔</span>
-                        <span id="ringBtnText">Ring Phone Now</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="member-quick-links">
-                <button type="button" id="ctrlLocateOnMapBtn" class="btn btn-xs btn-outline">📍 Focus on Radar Map</button>
-                <a id="ctrlGoogleMapsLink" href="#" class="btn btn-xs btn-primary hidden" target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps</a>
-                <a id="ctrlCallPhoneLink" href="#" class="btn btn-xs btn-outline hidden" target="_blank">📞 Call Mobile</a>
-            </div>
-
-            <form id="memberControlForm">
-                <input type="hidden" id="ctrlMemberId">
-                <div class="form-row">
-                    <div class="form-group flex-2">
-                        <label for="ctrlMemberName">Display Name</label>
-                        <input type="text" id="ctrlMemberName" class="form-control" required>
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="ctrlMemberEmoji">Avatar Emoji</label>
-                        <input type="text" id="ctrlMemberEmoji" class="form-control text-center" maxlength="4">
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="ctrlMemberColor">Avatar Color</label>
-                        <input type="color" id="ctrlMemberColor" class="form-control color-picker">
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group flex-1">
-                        <label for="ctrlMemberLat">Latitude</label>
-                        <input type="number" step="any" id="ctrlMemberLat" class="form-control mono" required>
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="ctrlMemberLng">Longitude</label>
-                        <input type="number" step="any" id="ctrlMemberLng" class="form-control mono" required>
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group flex-1">
-                        <label for="ctrlMemberBattery">Battery Level (%)</label>
-                        <input type="number" id="ctrlMemberBattery" class="form-control mono" min="0" max="100">
-                    </div>
-                    <div class="form-group flex-1">
-                        <label for="ctrlMemberSpeed">Speed (mph)</label>
-                        <input type="number" step="0.1" id="ctrlMemberSpeed" class="form-control mono" min="0">
-                    </div>
-                    <div class="form-group flex-2">
-                        <label for="ctrlMemberStatus">Status Text</label>
-                        <input type="text" id="ctrlMemberStatus" class="form-control" placeholder="e.g. Active, At Home">
-                    </div>
-                </div>
-
-                <div class="form-row-actions">
-                    <label class="checkbox-label" for="ctrlMemberCharging">
-                        <input type="checkbox" id="ctrlMemberCharging"> ⚡ Is Charging
-                    </label>
-                    <label class="checkbox-label" for="ctrlMemberPaused">
-                        <input type="checkbox" id="ctrlMemberPaused"> ⏸️ Pause GPS Tracking
-                    </label>
-                </div>
-
-                <div class="quick-actions-bar">
-                    <button type="button" id="ctrlTriggerAlarmBtn" class="btn btn-sm btn-danger">🚨 Toggle SOS Alarm</button>
-                    <button type="button" id="ctrlKickMemberBtn" class="btn btn-sm btn-outline-danger">🗑️ Remove from Circle</button>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-close="memberControlModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-glow">Save Changes</button>
-                </div>
-            </form>
-        </div>
-    </dialog>
+    <!-- SECONDARY FORM MODALS MOUNTED BY js/modals.js -->
+    <div id="modalsRoot"></div>
 
     <!-- MODAL: BROADCAST ALERT -->
     <dialog id="broadcastModal" class="modal-dialog" closedby="any" aria-labelledby="broadcastModalTitle">
@@ -556,10 +266,10 @@
                 <h2 id="broadcastModalTitle">📢 Broadcast Message to Kin</h2>
                 <button type="button" class="modal-close" data-close="broadcastModal" aria-label="Close">✕</button>
             </div>
-            <form id="broadcastForm">
+            <form id="broadcastForm" aria-labelledby="broadcastModalTitle">
                 <div class="form-group">
                     <label for="broadcastMessageInput">Broadcast Message / Notification</label>
-                    <textarea id="broadcastMessageInput" class="form-control" rows="3" placeholder="e.g. Family meeting at 6 PM! Or Emergency Alert..." required></textarea>
+                    <textarea id="broadcastMessageInput" name="message" class="form-control" rows="3" placeholder="e.g. Family meeting at 6 PM! Or Emergency Alert..." required></textarea>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-close="broadcastModal">Cancel</button>
@@ -586,7 +296,7 @@
                 <div class="backup-card">
                     <h3>📥 Restore Snapshot</h3>
                     <label for="restoreFileInput" class="text-dim text-sm">Restore database state from a verified JSON backup file.</label>
-                    <input type="file" id="restoreFileInput" accept=".json" class="form-control file-input">
+                    <input type="file" id="restoreFileInput" name="backupFile" accept=".json" class="form-control file-input">
                     <button type="button" id="executeRestoreBtn" class="btn btn-sm btn-danger mt-2" disabled>Execute Restore</button>
                 </div>
             </div>
@@ -598,7 +308,7 @@
 
     <!-- MODAL: OTA RELEASES & ROLLBACK -->
     <dialog id="otaModal" class="modal-dialog" closedby="any" aria-labelledby="otaModalTitle">
-        <div class="glass-card config-modal ota-modal animate-fade-in" style="max-width: 640px; max-height: 85vh; overflow-y: auto;">
+        <div class="glass-card config-modal modal-md ota-modal animate-fade-in">
             <div class="modal-header">
                 <h2 id="otaModalTitle">📦 Live OTA Releases &amp; Rollback</h2>
                 <div class="ota-header-actions">
@@ -634,6 +344,6 @@
 
     <!-- SCRIPTS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="js/app.js"></script>
+    <script type="module" src="js/app.js"></script>
 </body>
 </html>
